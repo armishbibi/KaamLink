@@ -1,4 +1,4 @@
-# KaamLink — Jugaad 2.0 (Softcom '27 Hackathon)
+# KaamLink
 
 Connecting everyday recruiters on smartphones with local workers who only have basic keypad phones and no internet.
 
