@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t.sms_title }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='ussd.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="kl-sim" lang="{{ lang }}" dir="{{ 'rtl' if lang == 'ur' else 'ltr' }}">
+  <div class="kl-langs">
+    <a href="{{ url_for('ussd.inbox', lang='en', phone=selected or None, q=query or None) }}" lang="en">English</a>
+    <a href="{{ url_for('ussd.inbox', lang='ur', phone=selected or None, q=query or None) }}" lang="ur">اردو</a>
+  </div>
+  <div class="kl-banner">{{ t.sms_banner }}</div>
+
+  <form class="kl-filter" method="get" action="{{ url_for('ussd.inbox') }}">
+    <label>{{ t.phone }}
+      <select name="phone" id="kl-select">
+        <option value="">{{ t.all }}</option>
+        {% for w in workers %}
+        <option value="{{ w.phone }}" {% if w.phone == selected and not query %}selected{% endif %}>{{ w.name }} &#8294;({{ w.phone }})&#8297;</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>{{ t.search_label }}
+      <input type="search" dir="ltr" name="q" id="kl-search" value="{{ query }}" maxlength="20" placeholder="0302-111">
+    </label>
+    <button type="submit">{{ t.search }}</button>
+  </form>
+
+  <form class="kl-filter" method="post" action="{{ url_for('ussd.send_sms') }}">
+    <label>{{ t.from }}
+      <input name="phone" dir="ltr" value="{{ query or selected }}" placeholder="0302-1110001" pattern="03[0-9]{2}-[0-9]{7}" maxlength="12" required>
+    </label>
+    <label>{{ t.message }}
+      <input name="text" placeholder="{{ t.hint }}" maxlength="60" required autocomplete="off">
+    </label>
+    <button type="submit">{{ t.send_sms }}</button>
+  </form>
+  <p class="kl-count">{{ t.how }}</p>
+  {% if error %}<p class="kl-banner">{{ t.error }}</p>{% endif %}
+
+  <div class="kl-tools">
+    <button type="button" id="kl-refresh">{{ t.refresh }}</button>
+    <label><input type="checkbox" id="kl-auto"> {{ t.auto }}</label>
+    <span id="kl-status" role="status"></span>
+  </div>
+
+  <div id="kl-list">
+    <p class="kl-count">{{ messages|length }} {{ t.count }}</p>
+    {% for m in messages %}
+    <article class="kl-sms" lang="{{ m.lang }}" dir="{{ 'rtl' if m.lang == 'ur' else 'ltr' }}">
+      <header>
+        <strong>{{ m.name }}</strong>
+        <bdi dir="ltr">{{ m.to_phone }}</bdi>
+      </header>
+      {% if m.direction == "outbound" %}<small class="kl-tag">{{ m.t.tag }}</small>{% endif %}
+      <div class="kl-body">
+        {% for line, rtl in m.lines %}
+        <div dir="{{ 'rtl' if rtl else 'auto' }}">{{ line }}</div>
+        {% endfor %}
+      </div>
+      <footer>{{ m.t.to if m.direction == "outbound" else m.t.sent_from }} · <bdi dir="ltr">{{ m.sent_at }} PKT</bdi> · {{ m.t.simulated }}</footer>
+    </article>
+    {% else %}
+    <p class="kl-empty">{{ t.empty }}</p>
+    {% endfor %}
+  </div>
+
+  <p class="kl-foot"><a href="{{ url_for('ussd.simulator') }}">{{ t.back }}</a></p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  function el(id) { return document.getElementById(id); }
+  var auto = el("kl-auto"), status = el("kl-status"), busy = false;
+  var UPDATED = {{ t.updated | tojson }}, FAILED = {{ t.failed | tojson }};
+
+  // Re-fetch this same filtered page and swap only the message list.
+  function refresh() {
+    if (busy) return;
+    busy = true;
+    fetch(window.location.href, { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(); return r.text(); })
+      .then(function (html) {
+        var fresh = new DOMParser().parseFromString(html, "text/html").getElementById("kl-list");
+        el("kl-list").innerHTML = fresh.innerHTML;
+        status.textContent = UPDATED + " " + new Date().toLocaleTimeString();
+      })
+      .catch(function () { status.textContent = FAILED; })
+      .then(function () { busy = false; });
+  }
+
+  function translateFrame(code) {
+    {{ frame | tojson }}.forEach(function (pair) {
+      document.querySelectorAll(pair[0]).forEach(function (n) {
+        if (!n.hasAttribute("data-en")) n.setAttribute("data-en", n.textContent);
+        n.textContent = code === "ur" ? pair[1] : n.getAttribute("data-en");
+        n.dir = "auto";
+      });
+    });
+  }
+  translateFrame({{ lang | tojson }});
+
+  el("kl-refresh").onclick = refresh;
+  el("kl-select").onchange = function () { el("kl-search").value = ""; this.form.submit(); };
+  setInterval(function () { if (auto.checked && !document.hidden) refresh(); }, 5000);
+})();
+</script>
+{% endblock %}

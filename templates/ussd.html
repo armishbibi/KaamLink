@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t.ussd_title }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='ussd.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="kl-sim" lang="{{ lang }}" dir="{{ 'rtl' if lang == 'ur' else 'ltr' }}">
+  <div class="kl-langs">
+    <a href="?lang=en" lang="en">English</a>
+    <a href="?lang=ur" lang="ur">اردو</a>
+  </div>
+  <div class="kl-banner" data-t="ussd_banner">{{ t.ussd_banner }}</div>
+
+  <div class="kl-picks">
+    <span data-t="demo">{{ t.demo }}</span>
+    {% for phone, name, note in [('0302-1110001','n_gulshan','maid_shop'), ('0302-1110002','n_shazia','maid'), ('0305-5550001','n_sajid','electrician'), ('0309-1234567','new','unregistered')] %}
+    <button type="button" data-phone="{{ phone }}"><b data-t="{{ name }}">{{ t[name] }}</b> <bdi dir="ltr">{{ phone }}</bdi><small data-t="{{ note }}">{{ t[note] }}</small></button>
+    {% endfor %}
+  </div>
+
+  <div class="kl-phone">
+    <div class="kl-brand" data-t="brand">{{ t.brand }}</div>
+
+    <label class="kl-label" for="kl-number" data-t="sim">{{ t.sim }}</label>
+    <input id="kl-number" class="kl-field" dir="ltr" value="0302-1110001" maxlength="12" inputmode="tel" autocomplete="off">
+
+    <div id="kl-screen" class="kl-screen" aria-live="polite"></div>
+
+    <input id="kl-input" class="kl-field" maxlength="60" autocomplete="off" dir="auto" data-ph="reply" placeholder="{{ t.reply }}">
+
+    <div class="kl-actions">
+      <button type="button" id="kl-dial" class="kl-green" data-t="dial">{{ t.dial }}</button>
+      <button type="button" id="kl-send" data-t="send">{{ t.send }}</button>
+      <button type="button" id="kl-end" class="kl-red" data-t="end">{{ t.end }}</button>
+    </div>
+
+    <div class="kl-keys" dir="ltr">
+      {% for key in ['1','2','3','4','5','6','7','8','9','*','0','#'] %}
+      <button type="button" data-key="{{ key }}">{{ key }}</button>
+      {% endfor %}
+    </div>
+    <button type="button" id="kl-clear" class="kl-clear" data-t="delete">{{ t.delete }}</button>
+  </div>
+
+  <p class="kl-foot"><a href="{{ url_for('ussd.inbox') }}" data-t="to_inbox">{{ t.to_inbox }}</a></p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var API = {{ url_for('ussd.api') | tojson }};
+  var DIAL = {{ dial_code | tojson }};
+  var END = {{ end_command | tojson }};
+  var UI = {{ ui | tojson }};
+  var lang = {{ lang | tojson }};
+  var idle = true;
+
+  function el(id) { return document.getElementById(id); }
+  var screen = el("kl-screen"), input = el("kl-input"), number = el("kl-number");
+  var sessionId = null, busy = false;
+
+  // One block per line, so Urdu lines read right to left and English lines left to right.
+  function show(text) {
+    screen.textContent = "";
+    text.split("\n").forEach(function (line) {
+      var row = document.createElement("div");
+      row.dir = "auto";
+      if (/[\u0600-\u06FF]/.test(line)) row.lang = "ur";
+      row.textContent = line || "\u00a0";
+      screen.appendChild(row);
+    });
+    screen.scrollTop = 0;
+  }
+
+  // Switch every label on the page to the chosen language.
+  function setLang(next) {
+    if (!UI[next]) return;
+    lang = next;
+    var box = document.querySelector(".kl-sim");
+    box.lang = lang;
+    box.dir = lang === "ur" ? "rtl" : "ltr";
+    document.title = UI[lang].ussd_title;
+    box.querySelectorAll("[data-t]").forEach(function (n) { n.textContent = UI[lang][n.getAttribute("data-t")]; });
+    input.placeholder = UI[lang][input.getAttribute("data-ph")];
+    translateFrame(lang);
+    document.cookie = "kl_lang=" + lang + "; path=/; max-age=2592000; samesite=lax";
+  }
+
+  function translateFrame(code) {
+    {{ frame | tojson }}.forEach(function (pair) {
+      document.querySelectorAll(pair[0]).forEach(function (n) {
+        if (!n.hasAttribute("data-en")) n.setAttribute("data-en", n.textContent);
+        n.textContent = code === "ur" ? pair[1] : n.getAttribute("data-en");
+        n.dir = "auto";
+      });
+    });
+  }
+
+  function setActive(id) {
+    sessionId = id;
+    el("kl-send").disabled = !id;
+    el("kl-end").disabled = !id;
+  }
+
+  function newId() { return "s-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10); }
+
+  function call(id, text) {
+    if (busy) return;
+    busy = true;
+    var phone = number.value.trim();
+    idle = false;
+    show(UI[lang].wait);
+    fetch(API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: id, phone: phone, input: text })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.lang) setLang(d.lang);
+        show(d.message + (d.ended ? "\n\n" + UI[lang].ended : ""));
+        setActive(d.ended ? null : d.session_id);
+        input.value = "";
+      })
+      .catch(function () { show(UI[lang].network); })
+      .then(function () { busy = false; });
+  }
+
+  function send() {
+    var text = input.value.trim();
+    if (text === DIAL) { call(sessionId || newId(), DIAL); return; }
+    if (sessionId && text) call(sessionId, text);
+  }
+
+  function reset() { setActive(null); input.value = ""; idle = true; show(UI[lang].idle); }
+
+  el("kl-dial").onclick = function () { call(newId(), DIAL); };
+  el("kl-send").onclick = send;
+  el("kl-end").onclick = function () { if (sessionId) call(sessionId, END); };
+  el("kl-clear").onclick = function () { input.value = input.value.slice(0, -1); };
+  input.addEventListener("keydown", function (e) { if (e.key === "Enter") send(); });
+  number.addEventListener("input", reset);
+
+  document.querySelectorAll(".kl-keys button").forEach(function (b) {
+    b.onclick = function () { input.value += b.getAttribute("data-key"); };
+  });
+  document.querySelectorAll(".kl-picks button").forEach(function (b) {
+    b.onclick = function () {
+      if (busy) return;
+      number.value = b.getAttribute("data-phone");
+      reset();
+    };
+  });
+
+  document.querySelectorAll(".kl-langs a").forEach(function (a) {
+    a.onclick = function (e) { e.preventDefault(); setLang(a.lang); if (idle) show(UI[lang].idle); };
+  });
+
+  translateFrame(lang);
+  reset();
+})();
+</script>
+{% endblock %}
