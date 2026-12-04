@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Sign up | KaamLink{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="card">
+    <h1>Recruiter sign up</h1>
+    <p>Create an account to post jobs. Workers register separately by dial pad or at a partner shop.</p>
+    {% for e in errors %}<div class="alert">{{ e }}</div>{% endfor %}
+    <form method="post" action="/signup">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label for="name">Your name</label>
+        <input id="name" name="name" value="{{ form.get('name', '') }}" maxlength="60" required>
+      </div>
+      <div class="form-group">
+        <label for="phone">Phone number</label>
+        <input id="phone" name="phone" value="{{ form.get('phone', '') }}" placeholder="0333-9123456" inputmode="tel" required>
+      </div>
+      <div class="form-group">
+        <label for="area_id">Your area</label>
+        <select id="area_id" name="area_id" required>
+          <option value="">Choose area</option>
+          {% for a in areas %}
+            <option value="{{ a['id'] }}" {{ 'selected' if form.get('area_id') == a['id']|string }}>{{ a['area'] }}, {{ a['city'] }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="password">Password (at least 6 characters)</label>
+        <input id="password" name="password" type="password" minlength="6" required>
+      </div>
+      <button class="btn btn-primary" type="submit">Create account</button>
+      <a class="btn btn-secondary" href="/login">I already have an account</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}My jobs | KaamLink{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="card">
+    <h1>My jobs</h1>
+    <p>Signed in as {{ session.get('user_name') }}.
+      <a class="btn btn-primary" href="/recruiter/jobs/new">Post a new job</a>
+      <a class="btn btn-secondary" href="/logout">Log out</a></p>
+  </div>
+  <div class="card">
+    {% if jobs %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Job</th><th>Area</th><th>Pay (PKR)</th><th>Duration</th><th>Status</th><th>Applicants</th><th></th></tr></thead>
+        <tbody>
+        {% for j in jobs %}
+          <tr>
+            <td>{{ j['category']|capitalize }}</td>
+            <td>{{ j['area_name'] }}, {{ j['city'] }}</td>
+            <td>Rs {{ "{:,.0f}".format(j['pay']) }} {{ j['pay_period'] }}</td>
+            <td>{{ j['duration'] }}</td>
+            <td><span class="badge badge-{{ j['status'] }}">{{ j['status'] }}</span></td>
+            <td>{{ j['applicant_count'] }}</td>
+            <td><a class="btn btn-secondary" href="/recruiter/jobs/{{ j['id'] }}">View</a></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <h2>Post your first job</h2>
+      <p>Tell us who you need and for how long. Workers nearby will be able to apply.</p>
+      <a class="btn btn-primary" href="/recruiter/jobs/new">Post a job</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

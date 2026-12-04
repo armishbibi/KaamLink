@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}{{ job['category']|capitalize }} job | KaamLink{% endblock %}
+{% block content %}
+<div class="container">
+  <p><a href="/recruiter/dashboard">Back to my jobs</a></p>
+
+  <div class="card">
+    <h1>{{ job['category']|capitalize }} needed <span class="badge badge-{{ job['status'] }}">{{ job['status'] }}</span></h1>
+    <p>Area: {{ job['area_name'] }}, {{ job['city'] }}<br>
+       Pay: Rs {{ "{:,.0f}".format(job['pay']) }} {{ job['pay_period'] }}<br>
+       Duration: {{ job['duration'] }}</p>
+  </div>
+
+  <div class="card">
+    <h2>Applicants ({{ applicants|length }})</h2>
+    {% if applicants %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Worker</th><th>Experience</th><th>Expects</th><th>Rating</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        {% for a in applicants %}
+          <tr>
+            <td>{{ a['name'] }}
+              {% if a['shop_id'] is not none %}<span class="badge badge-verified" title="Registered by partner shop">Shop Verified</span>
+                <br><small>Registered by partner shop{% if a['shop_name'] %}: {{ a['shop_name'] }}{% endif %}</small>{% endif %}
+              {% if a['status'] == 'accepted' %}<br><small>Phone: {{ a['phone'] }}</small>{% endif %}
+            </td>
+            <td>{{ a['experience_years'] if a['experience_years'] is not none else '-' }} yrs</td>
+            <td>{% if a['expected_pay'] %}Rs {{ "{:,.0f}".format(a['expected_pay']) }}{% else %}-{% endif %}</td>
+            <td>{% if a['review_count'] %}{{ a['avg_rating'] }} / 5 ({{ a['review_count'] }}){% else %}No ratings yet{% endif %}</td>
+            <td>{{ a['status']|capitalize }}</td>
+            <td>
+              {% if job['status'] == 'open' and a['status'] == 'pending' %}
+              <form method="post" action="/recruiter/applications/{{ a['app_id'] }}/accept" style="display:inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-primary" type="submit">Accept</button>
+              </form>
+              <form method="post" action="/recruiter/applications/{{ a['app_id'] }}/reject" style="display:inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-danger" type="submit">Reject</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p>No applications yet. Workers see this job on their dial-pad menu and by SMS (simulated).</p>
+    {% endif %}
+  </div>
+
+  {% if job['status'] == 'open' %}
+  <div class="card">
+    <h2>Suggested matches</h2>
+    {% if suggested %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Worker</th><th>Skill</th><th>Experience</th><th>Expects</th></tr></thead>
+        <tbody>
+        {% for w in suggested %}
+          <tr>
+            <td>{{ w.get('name', 'Worker') }}
+              {% if w.get('shop_id') is not none and w.get('shop_id') != '' %}<span class="badge badge-verified" title="Registered by partner shop">Shop Verified</span>{% endif %}</td>
+            <td>{{ (w.get('skill') or '-')|capitalize }}</td>
+            <td>{{ w.get('experience_years', '-') }} yrs</td>
+            <td>{% if w.get('expected_pay') %}Rs {{ "{:,.0f}".format(w.get('expected_pay')) }}{% else %}-{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p><small>Available workers in the same area with the right skill. They apply from their own phone.</small></p>
+    {% else %}
+      <p>No other matching workers are available right now.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if job['status'] == 'filled' %}
+  <div class="card">
+    <h2>Mark job done and rate the worker</h2>
+    <form method="post" action="/recruiter/jobs/{{ job['id'] }}/done">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label for="rating">Rating</label>
+        <select id="rating" name="rating" required>
+          <option value="">Choose 1 to 5</option>
+          {% for n in [5,4,3,2,1] %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="comment">Comment (optional)</label>
+        <input id="comment" name="comment" maxlength="200">
+      </div>
+      <button class="btn btn-primary" type="submit">Mark done</button>
+    </form>
+  </div>
+  {% endif %}
+
+  {% if job['status'] == 'done' and review %}
+  <div class="card">
+    <h2>Your review</h2>
+    <p>Rating: {{ review['rating'] }} / 5{% if review['comment'] %}<br>{{ review['comment'] }}{% endif %}</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

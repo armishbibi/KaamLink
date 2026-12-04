@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Post a job | KaamLink{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="card">
+    <h1>Post a job</h1>
+    {% for e in errors %}<div class="alert">{{ e }}</div>{% endfor %}
+    <form method="post" action="/recruiter/jobs/new" id="job-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label for="category">Who do you need?</label>
+        <select id="category" name="category" required>
+          <option value="">Choose category</option>
+          {% for c in categories %}<option value="{{ c }}" {{ 'selected' if form.get('category') == c }}>{{ c|capitalize }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="area_id">Area</label>
+        <select id="area_id" name="area_id" required>
+          <option value="">Choose area</option>
+          {% for a in areas %}<option value="{{ a['id'] }}" {{ 'selected' if form.get('area_id') == a['id']|string }}>{{ a['area'] }}, {{ a['city'] }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="pay">Pay (PKR)</label>
+        <input id="pay" name="pay" type="number" min="1" step="1" inputmode="numeric" value="{{ form.get('pay', '') }}" required>
+      </div>
+      <div class="form-group">
+        <label for="pay_period">Pay is counted</label>
+        <select id="pay_period" name="pay_period" required>
+          {% for p in pay_periods %}<option value="{{ p }}" {{ 'selected' if form.get('pay_period') == p }}>{{ p }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="duration">How long?</label>
+        <input id="duration" name="duration" maxlength="40" placeholder="2 days" value="{{ form.get('duration', '') }}" required>
+      </div>
+      <button class="btn btn-primary" type="submit">Post job</button>
+      <a class="btn btn-secondary" href="/recruiter/dashboard">Cancel</a>
+      <p id="draft-note" style="font-size:13px"></p>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+  var f = document.getElementById('job-form'), note = document.getElementById('draft-note');
+  var K = 'kaamlink_job_draft', names = ['category', 'area_id', 'pay', 'pay_period', 'duration'];
+  try {
+    var d = JSON.parse(localStorage.getItem(K) || 'null');
+    if (d && !{{ 'true' if form.get('category') or form.get('pay') else 'false' }}) {
+      names.forEach(function (n) { if (d[n] && f.elements[n]) f.elements[n].value = d[n]; });
+      note.textContent = 'Draft restored from your last visit.';
+    }
+  } catch (e) {}
+  f.addEventListener('input', function () {
+    try {
+      var o = {}; names.forEach(function (n) { o[n] = f.elements[n].value; });
+      localStorage.setItem(K, JSON.stringify(o));
+    } catch (e) {}
+  });
+  f.addEventListener('submit', function () { try { localStorage.removeItem(K); } catch (e) {} });
+})();
+</script>
+{% endblock %}
