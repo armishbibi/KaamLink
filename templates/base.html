@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}KaamLink{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <div class="sim-banner" role="note">
+    Demo Prototype: USSD &amp; SMS run in local Simulation mode. No CNICs or payments collected.
+  </div>
+
+  <header class="navbar">
+    <div class="navbar-inner">
+      <a class="brand" href="/">KaamLink</a>
+      <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Toggle menu">
+      <label for="nav-toggle" class="nav-burger" aria-hidden="true">Menu</label>
+      <nav class="nav-links">
+        <a href="/">Home</a>
+        <a href="/recruiter/dashboard">Recruiter</a>
+        <a href="/shop/dashboard">Shopkeeper</a>
+        <a href="/ussd">USSD Sim</a>
+        <a href="/sms">SMS Inbox Sim</a>
+      </nav>
+      <div class="nav-user">
+        {% if session.get("user_name") %}
+          <span class="nav-name">{{ session.get("user_name") }}</span>
+          <span class="badge badge-role">{{ session.get("user_role", "") }}</span>
+          <a class="btn btn-secondary btn-sm" href="/logout">Logout</a>
+        {% else %}
+          <a class="btn btn-secondary btn-sm" href="/login">Login</a>
+          <a class="btn btn-primary btn-sm" href="/signup">Sign up</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          {% set cls = 'alert-success' if category == 'success' else ('alert-error' if category in ('error', 'danger') else 'alert-info') %}
+          <div class="alert {{ cls }}" role="alert">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      KaamLink &middot; Softcom '27 &middot; Shop Verified strictly means registered in person at a partner shop. No CNIC is collected.
+    </div>
+  </footer>
+
+  {% block extra_js %}{% endblock %}
+</body>
+</html>
