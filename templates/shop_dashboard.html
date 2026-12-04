@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Shop Dashboard - KaamLink{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ shop.name }}</h1>
+    <p class="muted">{{ shop.area }}{% if shop.city %}, {{ shop.city }}{% endif %}</p>
+  </div>
+  <a class="btn btn-primary" href="/shop/register-worker">Register a worker</a>
+</div>
+
+<div class="alert alert-info">
+  Shop Verified strictly means registered in person at this shop &mdash; do not collect CNIC.
+</div>
+
+<h2>Workers registered at this shop ({{ workers|length }})</h2>
+
+{% if workers %}
+  <div class="grid">
+    {% for w in workers %}
+    <div class="card">
+      <h3>{{ w.name }}</h3>
+      <p>
+        <span class="badge badge-verified">Shop Verified</span>
+        <span class="badge {{ 'badge-open' if w.availability == 'available' else 'badge-filled' }}">{{ w.availability|capitalize }}</span>
+      </p>
+      <ul class="worker-meta">
+        <li><span>Phone</span><span>{{ w.phone }}</span></li>
+        <li><span>Skill</span><span>{{ w.skill|capitalize }}</span></li>
+        <li><span>Area</span><span>{{ w.area }}{% if w.city %}, {{ w.city }}{% endif %}</span></li>
+        <li><span>Experience</span><span>{{ w.experience_years }} yr{{ '' if w.experience_years == 1 else 's' }}</span></li>
+        <li><span>Expected pay</span><span>PKR {{ '{:,}'.format(w.expected_pay) }}/day</span></li>
+        <li><span>Rating</span>
+          <span>{% if w.avg_rating is not none %}{{ w.avg_rating }} / 5 ({{ w.review_count }}){% else %}No reviews yet{% endif %}</span>
+        </li>
+        <li><span>Open matching jobs</span><span>{{ w.match_count }}</span></li>
+      </ul>
+      <form method="post" action="/shop/workers/{{ w.id }}/toggle">
+        <button type="submit" class="btn btn-secondary btn-sm">
+          Mark as {{ 'busy' if w.availability == 'available' else 'available' }}
+        </button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card">
+    <p>No workers registered at this shop yet.</p>
+    <a class="btn btn-primary" href="/shop/register-worker">Register your first worker</a>
+  </div>
+{% endif %}
+{% endblock %}
