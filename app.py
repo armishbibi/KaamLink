@@ -1,99 +1,66 @@
-"""
-KaamLink — Stage 2 Entry Point
-Minimal Flask application with / and /health routes.
-Designed for Render/Railway free-tier deployment (ephemeral disk safe).
-"""
-
+"""KaamLink: app entry point (recruiter core, home page, blueprint wiring)."""
+import importlib
 import os
-import sqlite3
-import threading
-from flask import Flask, jsonify
-from db import get_connection, get_db_path
-from seed import seed
+import secrets
+from contextlib import closing
 
-app = Flask(__name__)
+from flask import Flask, jsonify, render_template
 
-# Never hardcode secrets: read from env var, fall back to ephemeral random key for local dev
-app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(32).hex()
-
-# Guard DB initialization against concurrent thread startup under Gunicorn (--threads 4)
-_db_init_lock = threading.Lock()
+import db
+from routes_recruiter import recruiter_bp
 
 
-def ensure_db_ready() -> None:
-    """
-    Guarantee the SQLite database exists and is populated before serving traffic.
-    Loophole fixes:
-    - Render free tier uses an ephemeral disk, so the DB resets on every redeploy/restart.
-    - Never wipes an already-populated DB; only seeds if missing or empty/uninitialized.
-    - Creates parent directory if DATABASE_PATH points to a custom folder.
-    """
-    with _db_init_lock:
-        db_path = get_db_path()
-        parent_dir = os.path.dirname(os.path.abspath(db_path))
-        if parent_dir:
-            os.makedirs(parent_dir, exist_ok=True)
-
-        if not os.path.exists(db_path):
-            seed()
-            return
-
+def ensure_db_ready():
+    """Create and seed the SQLite DB on first boot (needed on Render)."""
+    needs_seed = not os.path.exists(db.get_db_path())
+    if not needs_seed:
         try:
-            with get_connection() as conn:
-                # Confirm core tables exist and contain seeded data
-                user_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-                if user_count == 0:
-                    seed()
-        except sqlite3.OperationalError:
-            # DB file exists but schema is missing/incomplete
-            seed()
+            with closing(db.get_connection()) as conn:
+                conn.execute("SELECT 1 FROM users LIMIT 1")
+        except Exception:
+            needs_seed = True
+    if needs_seed:
+        import seed
+
+        for name in ("main", "seed_database", "seed_all", "run", "seed"):
+            fn = getattr(seed, name, None)
+            if callable(fn):
+                fn()
+                break
 
 
 ensure_db_ready()
 
+app = Flask(__name__)
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = bool(os.environ.get("RENDER"))
 
-@app.route("/", methods=["GET"])
-def home():
-    """Minimal landing page with mandatory Simulation transparency notice."""
-    return (
-        "<!doctype html>"
-        "<html lang='en'><head><meta charset='utf-8'>"
-        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
-        "<title>KaamLink — Jugaad 2.0</title></head><body>"
-        "<h1>KaamLink — Jugaad 2.0</h1>"
-        "<p>Deployment active. <strong>Note:</strong> USSD and SMS features run in "
-        "<strong>Simulation</strong> mode (no live telecom gateway).</p>"
-        "<p><a href='/health'>Check /health</a></p>"
-        "</body></html>"
-    ), 200
+app.register_blueprint(recruiter_bp)
 
-
-@app.route("/health", methods=["GET"])
-def health():
-    """Health check endpoint used by Render/Railway and QA verification."""
+for _module, _attr in (("routes_shop", "shop_bp"), ("routes_ussd", "ussd_bp")):
     try:
-        with get_connection() as conn:
-            users_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-            jobs_count = conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
-        return jsonify(
-            {
-                "status": "ok",
-                "service": "kaamlink",
-                "database": "connected",
-                "users": users_count,
-                "jobs": jobs_count,
-            }
-        ), 200
-    except sqlite3.Error:
-        # Avoid leaking internal file paths or stack traces in API responses
-        return jsonify({"status": "error", "database": "unavailable"}), 500
+        app.register_blueprint(getattr(importlib.import_module(_module), _attr))
+    except (ImportError, AttributeError):
+        app.logger.info("%s not available yet; skipping", _module)
+
+
+@app.route("/")
+def home():
+    return render_template("home.html")
+
+
+@app.route("/health")
+def health():
+    try:
+        with closing(db.get_connection()) as conn:
+            users = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+            jobs = conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
+        return jsonify(status="ok", users=users, jobs=jobs)
+    except Exception:
+        return jsonify(status="error"), 500
 
 
 if __name__ == "__main__":
-    # Safe PORT parsing in case an environment sets an empty or invalid PORT value
-    try:
-        port = int(os.environ.get("PORT", "5000"))
-    except ValueError:
-        port = 5000
-    debug = os.environ.get("FLASK_DEBUG", "0") == "1"
-    app.run(host="0.0.0.0", port=port, debug=debug)
+    app.run(debug=True, port=int(os.environ.get("PORT", 5000)))

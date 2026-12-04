@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}KaamLink: work for everyone{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="card">
+    <h1>KaamLink</h1>
+    <p>Hire a maid, driver, electrician or helper for a day or two. Workers don't need a smartphone or internet: they use a dial-pad menu and SMS, or register at a partner shop.</p>
+    <p>Recruiters post jobs on this web page. Workers on keypad phones see and apply for the same jobs. One shared database connects them.</p>
+  </div>
+
+  <div class="alert sim-banner">Simulation: the USSD menu and SMS inbox in this demo are simulated. No live telecom gateway is connected and no real SMS is sent.</div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Recruiter portal</h2>
+      <p>Post jobs, review applicants and rate workers.</p>
+      {% if session.get('user_role') == 'recruiter' %}
+        <a class="btn btn-primary" href="/recruiter/dashboard">Open dashboard</a>
+      {% else %}
+        <a class="btn btn-primary" href="/recruiter/dashboard">Recruiter log in</a>
+        <a class="btn btn-secondary" href="/signup">Sign up</a>
+      {% endif %}
+    </div>
+    <div class="card">
+      <h2>Shopkeeper portal</h2>
+      <p>Register workers face to face at a partner shop.</p>
+      <a class="btn btn-secondary" href="/shop/dashboard">Open shop portal</a>
+    </div>
+    <div class="card">
+      <h2>USSD simulator</h2>
+      <p>See what a worker with a keypad phone sees.</p>
+      <a class="btn btn-secondary" href="/ussd">Open simulator</a>
+    </div>
+    <div class="card">
+      <h2>SMS inbox (simulated)</h2>
+      <p>Messages sent to workers appear here.</p>
+      <a class="btn btn-secondary" href="/sms">Open inbox</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Demo logins</h2>
+    <p>Recruiter: <strong>0333-9123456</strong> / demo123</p>
+    <p>Shopkeeper: <strong>0300-5112233</strong> / shop123</p>
+    {% if session.get('user_id') %}<p><a href="/logout">Log out ({{ session.get('user_name') }})</a></p>{% endif %}
+  </div>
+</div>
+{% endblock %}
