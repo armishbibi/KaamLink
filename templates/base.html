@@ -12,26 +12,34 @@
     Demo Prototype: USSD &amp; SMS run in local Simulation mode. No CNICs or payments collected.
   </div>
 
+  {% set path = request.path %}
   <header class="navbar">
     <div class="navbar-inner">
-      <a class="brand" href="/">KaamLink</a>
+      <a class="brand" href="/" aria-label="KaamLink home">
+        <svg class="logo-mark" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <rect width="32" height="32" rx="8" fill="#ffffff"/>
+          <path d="M13.2 18.8l5.6-5.6" fill="none" stroke="#14532d" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M14.6 11.4l1.5-1.5a4.2 4.2 0 0 1 6 6l-1.5 1.5M17.4 20.6l-1.5 1.5a4.2 4.2 0 0 1-6-6l1.5-1.5" fill="none" stroke="#14532d" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
+        <span>KaamLink</span>
+      </a>
       <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Toggle menu">
       <label for="nav-toggle" class="nav-burger" aria-hidden="true">Menu</label>
-      <nav class="nav-links">
-        <a href="/">Home</a>
-        <a href="/recruiter/dashboard">Recruiter</a>
-        <a href="/shop/dashboard">Shopkeeper</a>
-        <a href="/ussd">USSD Sim</a>
-        <a href="/sms">SMS Inbox Sim</a>
+      <nav class="nav-links" aria-label="Main">
+        <a href="/" {% if path == '/' %}class="active" aria-current="page"{% endif %}>Home</a>
+        <a href="/recruiter/dashboard" {% if path.startswith('/recruiter') %}class="active" aria-current="page"{% endif %}>Recruiter</a>
+        <a href="/shop/dashboard" {% if path.startswith('/shop') %}class="active" aria-current="page"{% endif %}>Shopkeeper</a>
+        <a href="/ussd" {% if path.startswith('/ussd') %}class="active" aria-current="page"{% endif %}>USSD Sim</a>
+        <a href="/sms" {% if path.startswith('/sms') %}class="active" aria-current="page"{% endif %}>SMS Inbox Sim</a>
       </nav>
       <div class="nav-user">
         {% if session.get("user_name") %}
           <span class="nav-name">{{ session.get("user_name") }}</span>
           <span class="badge badge-role">{{ session.get("user_role", "") }}</span>
-          <a class="btn btn-secondary btn-sm" href="/logout">Logout</a>
+          <a class="btn btn-light btn-sm" href="/logout">Logout</a>
         {% else %}
-          <a class="btn btn-secondary btn-sm" href="/login">Login</a>
-          <a class="btn btn-primary btn-sm" href="/signup">Sign up</a>
+          <a class="btn btn-ghost btn-sm" href="/login">Login</a>
+          <a class="btn btn-light btn-sm" href="/signup">Sign up</a>
         {% endif %}
       </div>
     </div>
@@ -49,8 +57,6 @@
 
     {% block content %}{% endblock %}
   </main>
-
-
 
   {% block extra_js %}{% endblock %}
 </body>
