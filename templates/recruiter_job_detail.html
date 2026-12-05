@@ -57,7 +57,7 @@
     {% if suggested %}
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Worker</th><th>Skill</th><th>Experience</th><th>Expects</th></tr></thead>
+        <thead><tr><th>Worker</th><th>Skill</th><th>Experience</th><th>Expects</th><th></th></tr></thead>
         <tbody>
         {% for w in suggested %}
           <tr>
@@ -66,12 +66,23 @@
             <td>{{ (w.get('skill') or '-')|capitalize }}</td>
             <td>{{ w.get('experience_years', '-') }} yrs</td>
             <td>{% if w.get('expected_pay') %}Rs {{ "{:,.0f}".format(w.get('expected_pay')) }}{% else %}-{% endif %}</td>
+            <td>
+              {% set wid = w.get('user_id') or w.get('worker_id') or w.get('id') %}
+              {% if wid in invited %}
+                <span class="badge">Invited</span>
+              {% else %}
+              <form method="post" action="/recruiter/jobs/{{ job['id'] }}/invite/{{ wid }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-secondary" type="submit">Send invite</button>
+              </form>
+              {% endif %}
+            </td>
           </tr>
         {% endfor %}
         </tbody>
       </table>
     </div>
-    <p><small>Available workers in the same area with the right skill. They apply from their own phone.</small></p>
+    <p><small>Available workers in the same area with the right skill. Send an invite and they get a simulated SMS; they apply from their own phone.</small></p>
     {% else %}
       <p>No other matching workers are available right now.</p>
     {% endif %}
